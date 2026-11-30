@@ -1,0 +1,8 @@
+{
+  "name": "Remix Herramienta sistematización y administración de bienestar social laboral/incentivos y reconocimientos de empleados",
+  "description": "Plataforma móvil y web de SerPAT Servicios de Patología para administrar bienestar social laboral, registro con correo de agradecimiento, reportes automáticos de actividad, incentivos personalizados, métricas de desempeño y asistencia con Patty IA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

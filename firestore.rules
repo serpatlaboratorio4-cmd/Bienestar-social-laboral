@@ -1,0 +1,392 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'serpatlaboratorio4@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(data) {
+      return isVerified() && data.ownerUid == request.auth.uid;
+    }
+
+    function isValidArea(area) {
+      return area in [
+        'Patología Quirúrgica',
+        'Histotecnología',
+        'Citología',
+        'Inmunohistoquímica',
+        'Logística y Muestras',
+        'Administración y Calidad'
+      ];
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'fullName', 'email', 'area', 'roleTitle',
+          'wellnessFocus', 'welcomeEmailStatus', 'points', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'fullName', 'email', 'area', 'roleTitle',
+          'phone', 'birthDate', 'entryDate', 'wellnessFocus', 'welcomeEmailStatus', 'points', 'createdAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        isValidArea(data.area) &&
+        data.roleTitle is string && data.roleTitle.size() >= 2 && data.roleTitle.size() <= 100 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() == 10 && data.birthDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+        (!('entryDate' in data) || (data.entryDate is string && data.entryDate.size() == 10 && data.entryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+        data.wellnessFocus is string && data.wellnessFocus.size() >= 2 && data.wellnessFocus.size() <= 120 &&
+        data.welcomeEmailStatus in ['Enviado', 'Bandeja Local'] &&
+        data.points is int && data.points >= 0 && data.points <= 100000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPattySession(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'userName', 'userEmail', 'topic', 'summary',
+          'recommendations', 'reportType', 'emailedToUser', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'userName', 'userEmail', 'topic', 'summary',
+          'recommendations', 'reportType', 'emailedToUser', 'createdAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 120 &&
+        data.userEmail is string && data.userEmail.size() >= 5 && data.userEmail.size() <= 160 &&
+        data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 200 &&
+        data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 4000 &&
+        data.recommendations is list && data.recommendations.size() <= 10 &&
+        (data.recommendations.size() == 0 || (data.recommendations[0] is string && data.recommendations[0].size() <= 300)) &&
+        data.reportType in ['Consulta Rápida', 'Reporte Personalizado', 'Producto Creado'] &&
+        data.emailedToUser is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWellnessProduct(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'title', 'category', 'targetArea', 'content', 'createdByName', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'title', 'category', 'targetArea', 'content', 'createdByName', 'createdAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 160 &&
+        data.category in [
+          'Programa de Incentivos',
+          'Comunicado Interno',
+          'Guía Ergonómica',
+          'Plan de Clima Laboral'
+        ] &&
+        data.targetArea is string && data.targetArea.size() >= 2 && data.targetArea.size() <= 100 &&
+        data.content is string && data.content.size() >= 10 && data.content.size() <= 8000 &&
+        data.createdByName is string && data.createdByName.size() >= 2 && data.createdByName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRewardItem(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'title', 'category', 'pointsCost', 'description', 'active', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'title', 'category', 'pointsCost', 'description', 'active', 'createdAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.category in [
+          'Salud y Descanso',
+          'Formación Clínica',
+          'Bienestar Familiar',
+          'Reconocimiento'
+        ] &&
+        data.pointsCost is int && data.pointsCost >= 10 && data.pointsCost <= 50000 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 500 &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRedemption(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'employeeName', 'employeeEmail', 'rewardId',
+          'rewardTitle', 'pointsSpent', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'employeeName', 'employeeEmail', 'rewardId',
+          'rewardTitle', 'pointsSpent', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120 &&
+        data.employeeEmail is string && data.employeeEmail.size() >= 5 && data.employeeEmail.size() <= 160 &&
+        isValidId(data.rewardId) &&
+        data.rewardTitle is string && data.rewardTitle.size() >= 3 && data.rewardTitle.size() <= 140 &&
+        data.pointsSpent is int && data.pointsSpent >= 10 && data.pointsSpent <= 50000 &&
+        data.status in ['Solicitado', 'Aprobado', 'Entregado'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPerformanceMetric(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'collaboratorName', 'area', 'period',
+          'diagnosticPrecision', 'timelyDelivery', 'biosafetyCompliance',
+          'teamworkScore', 'computedPoints', 'recommendedReward', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'collaboratorName', 'area', 'period',
+          'diagnosticPrecision', 'timelyDelivery', 'biosafetyCompliance',
+          'teamworkScore', 'computedPoints', 'recommendedReward', 'createdAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.collaboratorName is string && data.collaboratorName.size() >= 2 && data.collaboratorName.size() <= 120 &&
+        data.area is string && data.area.size() >= 2 && data.area.size() <= 100 &&
+        data.period is string && data.period.size() == 7 && data.period.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.diagnosticPrecision is number && data.diagnosticPrecision >= 0 && data.diagnosticPrecision <= 100 &&
+        data.timelyDelivery is number && data.timelyDelivery >= 0 && data.timelyDelivery <= 100 &&
+        data.biosafetyCompliance is number && data.biosafetyCompliance >= 0 && data.biosafetyCompliance <= 100 &&
+        data.teamworkScore is number && data.teamworkScore >= 0 && data.teamworkScore <= 100 &&
+        data.computedPoints is int && data.computedPoints >= 0 && data.computedPoints <= 10000 &&
+        data.recommendedReward is string && data.recommendedReward.size() >= 2 && data.recommendedReward.size() <= 140 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'actorName', 'actorArea', 'actionType', 'detail', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'actorName', 'actorArea', 'actionType', 'detail', 'createdAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.actorName is string && data.actorName.size() >= 2 && data.actorName.size() <= 120 &&
+        data.actorArea is string && data.actorArea.size() >= 2 && data.actorArea.size() <= 100 &&
+        data.actionType in [
+          'Registro', 'Consulta Patty', 'Reporte Enviado',
+          'Producto Creado', 'Canje Incentivo', 'Métrica Registrada', 'Buzón PQRSF'
+        ] &&
+        data.detail is string && data.detail.size() >= 2 && data.detail.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSuggestion(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'radicado', 'pqrsfType', 'senderName', 'leadEmail',
+          'area', 'subject', 'message', 'confidential', 'status',
+          'emailReceiptStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'radicado', 'pqrsfType', 'senderName', 'leadEmail',
+          'area', 'subject', 'message', 'confidential', 'status',
+          'emailReceiptStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.radicado is string && data.radicado.size() >= 4 && data.radicado.size() <= 32 && data.radicado.matches('^[A-Z0-9\\-]+$') &&
+        data.pqrsfType in ['Petición', 'Queja', 'Reclamo', 'Solicitud', 'Felicitación'] &&
+        data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 120 &&
+        data.leadEmail is string && data.leadEmail.size() >= 5 && data.leadEmail.size() <= 160 &&
+        isValidArea(data.area) &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 160 &&
+        data.message is string && data.message.size() >= 8 && data.message.size() <= 3000 &&
+        data.confidential is bool &&
+        data.status in ['Recibida', 'En revisión', 'Resuelta'] &&
+        data.emailReceiptStatus in ['Enviado', 'Bandeja Local'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /registrations/{registrationId} {
+      allow get: if isValidId(registrationId) && (isOwner(existing()) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(registrationId) &&
+        isValidRegistration(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(registrationId) &&
+        isValidRegistration(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (isOwner(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['wellnessFocus', 'phone', 'roleTitle', 'area', 'birthDate', 'entryDate']))
+        );
+      allow delete: if isValidId(registrationId) && isAdmin();
+    }
+
+    match /pattySessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (isOwner(existing()) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(sessionId) &&
+        isValidPattySession(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(sessionId) &&
+        isValidPattySession(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (isOwner(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['emailedToUser']))
+        );
+      allow delete: if isValidId(sessionId) && (isOwner(existing()) || isAdmin());
+    }
+
+    match /wellnessProducts/{productId} {
+      allow get: if isValidId(productId) && (isOwner(existing()) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(productId) &&
+        isValidWellnessProduct(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(productId) &&
+        isValidWellnessProduct(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (isOwner(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'targetArea']))
+        );
+      allow delete: if isValidId(productId) && (isOwner(existing()) || isAdmin());
+    }
+
+    match /rewardCatalog/{rewardId} {
+      allow get: if isValidId(rewardId) && isVerified() && (existing().active == true || isAdmin());
+      allow list: if isVerified() && (existing().active == true || isAdmin());
+      allow create: if isAdmin() &&
+        isValidId(rewardId) &&
+        isValidRewardItem(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(rewardId) &&
+        isValidRewardItem(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'pointsCost', 'description', 'active']);
+      allow delete: if isValidId(rewardId) && isAdmin();
+    }
+
+    match /rewardRedemptions/{redemptionId} {
+      allow get: if isValidId(redemptionId) && (isOwner(existing()) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(redemptionId) &&
+        isValidRedemption(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'Solicitado' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/rewardCatalog/$(incoming().rewardId));
+      allow update: if isVerified() &&
+        isValidId(redemptionId) &&
+        isValidRedemption(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(existing()) &&
+            existing().status != 'Entregado' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+            incoming().status == 'Solicitado'
+          )
+        );
+      allow delete: if isValidId(redemptionId) && isAdmin();
+    }
+
+    match /performanceMetrics/{metricId} {
+      allow get: if isValidId(metricId) && (isOwner(existing()) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(metricId) &&
+        isValidPerformanceMetric(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(metricId) &&
+        isValidPerformanceMetric(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (isOwner(existing()) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'diagnosticPrecision', 'timelyDelivery', 'biosafetyCompliance',
+            'teamworkScore', 'computedPoints', 'recommendedReward'
+          ]))
+        );
+      allow delete: if isValidId(metricId) && isAdmin();
+    }
+
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && (isOwner(existing()) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(logId) &&
+        isValidActivityLog(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(logId) && isAdmin();
+    }
+
+    match /suggestions/{suggestionId} {
+      allow get: if isValidId(suggestionId) && (isOwner(existing()) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(suggestionId) &&
+        isValidSuggestion(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'Recibida' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(suggestionId) &&
+        isValidSuggestion(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().radicado == existing().radicado &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(existing()) &&
+            existing().status != 'Resuelta' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'message', 'confidential', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(suggestionId) && isAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isAdmin() || (isVerified() && adminUid == request.auth.uid));
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}
