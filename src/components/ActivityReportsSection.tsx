@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Download, Mail, Send } from 'lucide-react';
 import { ManualCharacterCanvas } from './ManualCharacterCanvas';
+import { GoogleFormsPanel } from './GoogleFormsPanel';
 import { useSerpatToast } from './SerpatToast';
 import {
   SERPAT_AREAS,
@@ -348,6 +349,8 @@ export function ActivityReportsSection({
             </div>
           )}
         </div>
+
+        <GoogleFormsPanel />
       </div>
     </section>
   );
